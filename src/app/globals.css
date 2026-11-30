@@ -52,9 +52,22 @@ body {
   font-variant-numeric: tabular-nums;
 }
 
-/* Respect safe areas on phones with notches / home indicators */
+/* Respect safe areas on phones with notches / home indicators.
+   On phones the "Powered by Netlify" badge sits in the bottom 56px of the screen,
+   so bottom bars and sheets keep their buttons above it (see NetlifyBadgeSpace). */
+:root {
+  --badge-space: 0px;
+}
+@media (max-width: 1023px) {
+  html.has-nl-badge {
+    --badge-space: 56px;
+  }
+  html.has-nl-badge body {
+    padding-bottom: var(--badge-space);
+  }
+}
 .pb-safe {
-  padding-bottom: max(env(safe-area-inset-bottom), 0px);
+  padding-bottom: max(env(safe-area-inset-bottom), var(--badge-space));
 }
 .pt-safe {
   padding-top: max(env(safe-area-inset-top), 0px);

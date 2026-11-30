@@ -1,6 +1,7 @@
 import type { Metadata, Viewport } from "next";
 import { Toaster } from "sonner";
 import { ServiceWorkerRegister } from "@/components/sw-register";
+import { NetlifyBadgeSpace } from "@/components/netlify-badge-space";
 import "./globals.css";
 
 export const metadata: Metadata = {
@@ -27,6 +28,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
         {children}
         <Toaster position="top-center" richColors closeButton toastOptions={{ duration: 4000 }} />
         <ServiceWorkerRegister />
+        <NetlifyBadgeSpace />
       </body>
     </html>
   );
