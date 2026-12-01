@@ -27,7 +27,7 @@ Replaces a Streamlit app kept read-only in `legacy/streamlit/`.
 6. Owner is not a professional developer: explain changes plainly, give exact click-paths for
    Supabase/Netlify steps, and say what was tested vs. not.
 
-## Commands (Windows: run inside `E:\APT_2026\apt\prodlog-shell.cmd`, or `start-prodlog.cmd` for the dev server)
+## Commands (Windows: run inside `E:\APT_2026\apt\prodlog-shell.cmd`, or `update-and-start-prodlog.cmd` for the dev server — it runs `git pull` first)
 
 ```
 npm run dev            # http://localhost:3000
@@ -55,6 +55,7 @@ src/app/(app)/entry        operator mobile entry form (most important screen)
 src/app/(app)/history, my-corrections            operator
 src/app/(app)/dashboard, records, reports, corrections, audit     supervisor + admin
 src/app/(app)/admin/assignments                  supervisor + admin
+src/lib/page-access.ts      per-supervisor page switches (admin sets on People); requirePage/staffPageContext/getStaffWithPage in auth.ts
 src/app/(app)/admin/{users,machines,components,settings}   admin only
 src/app/(app)/admin/components/list-*            Excel upload of the production component list
 src/app/api/export          CSV/XLSX export   ·  src/app/api/components/list  current list as XLSX
@@ -104,7 +105,8 @@ legacy/streamlit/           original app — do not modify
 | 0004 supervisor assignments | SQL given to owner 21 Nov — confirm |
 | 0005 raw_material + `seed/production_components.sql` | SQL given 23 Nov — confirm (app falls back if missing) |
 | 0006 `apply_production_list` (Excel upload) | SQL given 23 Nov — confirm |
-| 0007 photo + PIN sign-in | SQL given 25 Nov — confirm; then `npm run import:team` (pack in `E:\APT_2026\team\app-import`) |
+| 0007 photo + PIN sign-in | applied; team imported, PINs set (28 Nov) |
+| 0008 per-supervisor page access (`profiles.page_access`) | SQL given 1 Dec — confirm (app falls back to full access if missing) |
 
 Quick check in SQL editor: `select column_name from information_schema.columns where table_name='components' and column_name='raw_material';`
 and `select proname from pg_proc where proname in ('apply_production_list');`
