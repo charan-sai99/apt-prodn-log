@@ -32,7 +32,7 @@ export function navFor(role: Role, pageAccess?: readonly string[] | null): NavIt
   ];
   if (role === "admin") {
     staff.push(
-      { href: "/admin/users", label: "Users", icon: "users" },
+      { href: "/admin/users", label: "People", icon: "users" },
       { href: "/admin/machines", label: "Machines", icon: "factory" },
       { href: "/admin/components", label: "Components", icon: "box" },
       { href: "/admin/settings", label: "Shifts & settings", icon: "settings" },

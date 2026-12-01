@@ -6,7 +6,7 @@ import { Alert } from "@/components/ui/alert";
 import type { Profile } from "@/lib/types";
 import { UsersManager, type PinStatus } from "./users-manager";
 
-export const metadata = { title: "Users" };
+export const metadata = { title: "People" };
 export const dynamic = "force-dynamic";
 
 const COLS = "id, display_name, employee_code, role, is_active, created_at";
