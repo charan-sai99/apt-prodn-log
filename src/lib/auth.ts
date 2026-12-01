@@ -4,6 +4,7 @@ import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import type { Profile, Role } from "@/lib/types";
 import { getSettings } from "@/lib/data";
+import { canOpen, homePath, type PageKey } from "@/lib/page-access";
 
 export interface SessionContext {
   userId: string;
@@ -27,11 +28,17 @@ export const getSession = cache(async (): Promise<SessionContext | null> => {
   const userId = claimsData?.claims?.sub;
   if (error || !userId) return null;
 
-  const { data: profile } = await supabase
+  const BASE = "id, display_name, employee_code, role, is_active, created_at";
+  const first = await supabase
     .from("profiles")
-    .select("id, display_name, employee_code, role, is_active, created_at")
+    .select(`${BASE}, page_access`)
     .eq("id", userId)
     .maybeSingle<Profile>();
+  let profile = first.data;
+  // Before migration 0008 the page_access column doesn't exist: everyone keeps all pages.
+  if (first.error && /page_access/.test(first.error.message)) {
+    profile = (await supabase.from("profiles").select(BASE).eq("id", userId).maybeSingle<Profile>()).data;
+  }
 
   if (!profile || !profile.is_active) return null;
   if (!["operator", "supervisor", "admin"].includes(profile.role)) return null;
@@ -55,8 +62,35 @@ export async function requireRole(...roles: Role[]): Promise<SessionContext> {
   return session;
 }
 
-export function homeFor(role: Role): string {
-  return role === "operator" ? "/entry" : "/dashboard";
+export function homeFor(profile: Pick<Profile, "page_access"> & { role: Role }): string {
+  return homePath(profile.role, profile.page_access);
+}
+
+/**
+ * For staff pages, server actions and downloads: the signed-in supervisor/admin
+ * must be allowed to open `page` (admins always are). Checked on the server from
+ * the database row — the menu hiding a link is not the protection.
+ */
+export async function getStaffWithPage(...pages: PageKey[]): Promise<SessionContext | null> {
+  const session = await getSession();
+  if (!session || !isStaff(session.profile.role)) return null;
+  const { role, page_access } = session.profile;
+  return pages.some((p) => canOpen(role, page_access, p)) ? session : null;
+}
+
+/** Page guard: staff only, and only if this page is switched on for them. */
+export async function requirePage(page: PageKey) {
+  const session = await requireSession();
+  if (!isStaff(session.profile.role)) redirect("/?denied=1");
+  if (!canOpen(session.profile.role, session.profile.page_access, page)) redirect(`${homeFor(session.profile)}?denied=1`);
+  return session;
+}
+
+/** Like pageContext("supervisor", "admin") plus the per-page check. */
+export async function staffPageContext(page: PageKey) {
+  const supabase = await createClient();
+  const [session, settings] = await Promise.all([requirePage(page), getSettings(supabase)]);
+  return { session, settings, supabase };
 }
 
 export const isStaff = (role: Role) => role === "supervisor" || role === "admin";

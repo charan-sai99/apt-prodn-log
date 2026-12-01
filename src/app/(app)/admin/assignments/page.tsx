@@ -1,4 +1,4 @@
-import { requireRole } from "@/lib/auth";
+import { requirePage } from "@/lib/auth";
 import { createClient } from "@/lib/supabase/server";
 import { getMachines } from "@/lib/data";
 import { PageHeader } from "@/components/page-header";
@@ -8,7 +8,7 @@ export const metadata = { title: "Machine assignments" };
 export const dynamic = "force-dynamic";
 
 export default async function AssignmentsPage() {
-  await requireRole("supervisor", "admin");
+  await requirePage("assignments");
   const supabase = await createClient();
   const [machines, { data: ops }, { data: asg }, { data: photos }] = await Promise.all([
     getMachines(supabase),

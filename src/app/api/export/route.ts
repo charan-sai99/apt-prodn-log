@@ -1,5 +1,5 @@
 import { NextResponse, type NextRequest } from "next/server";
-import { getSession, isStaff } from "@/lib/auth";
+import { getSession, getStaffWithPage, isStaff } from "@/lib/auth";
 import { createClient } from "@/lib/supabase/server";
 import { fetchEntries, getSettings } from "@/lib/data";
 import { summarize } from "@/lib/aggregate";
@@ -19,6 +19,7 @@ export async function GET(request: NextRequest) {
   const session = await getSession();
   if (!session) return NextResponse.json({ error: "Not signed in" }, { status: 401 });
   if (!isStaff(session.profile.role)) return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+  if (!(await getStaffWithPage("records", "reports"))) return NextResponse.json({ error: "Forbidden" }, { status: 403 });
 
   const supabase = await createClient();
   const settings = await getSettings(supabase);

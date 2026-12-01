@@ -1,5 +1,7 @@
 import type { Metadata } from "next";
-import { requireSession } from "@/lib/auth";
+import { homeFor, requireSession } from "@/lib/auth";
+import { canOpen } from "@/lib/page-access";
+import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import { getComponents, getMachines, getSettings, getShifts } from "@/lib/data";
 import { factoryNow, operatorAllowedDates } from "@/lib/time";
@@ -26,6 +28,7 @@ export default async function EntryPage() {
     getComponents(supabase),
   ]);
   const isOperator = profile.role === "operator";
+  if (!isOperator && !canOpen(profile.role, profile.page_access, "entry")) redirect(`${homeFor(profile)}?denied=1`);
   // Supervisors and admins may record any past date (the database allows it);
   // operators are limited by Settings → "Operator back-dating (days)".
 

@@ -14,18 +14,25 @@ const COLS = "id, display_name, employee_code, role, is_active, created_at";
 export default async function UsersPage() {
   const { userId } = await requireRole("admin");
   const supabase = await createClient();
+  const EXTRA = "designation, display_order, show_on_login";
   const [profilesRes, { data: asg }, pins, photos] = await Promise.all([
-    supabase.from("profiles").select(`${COLS}, designation, display_order, show_on_login`)
+    supabase.from("profiles").select(`${COLS}, ${EXTRA}, page_access`)
       .order("is_active", { ascending: false }).order("display_order").order("display_name"),
     supabase.from("machine_assignments").select("operator_id, machine:machines(machine_code)").eq("is_active", true),
     supabase.rpc("profile_pin_status"),
     supabase.rpc("profile_photo_versions"),
   ]);
-  // Before migration 0007 the new columns don't exist yet: fall back.
-  const migrated = !profilesRes.error;
-  const profiles = migrated
-    ? profilesRes.data
-    : (await supabase.from("profiles").select(COLS).order("is_active", { ascending: false }).order("display_name")).data;
+  // Before migrations 0007/0008 the newer columns don't exist yet: fall back step by step.
+  const pageAccessEnabled = !profilesRes.error;
+  let profiles = profilesRes.data as unknown[] | null;
+  let migrated = pageAccessEnabled;
+  if (!pageAccessEnabled) {
+    const r7 = await supabase.from("profiles").select(`${COLS}, ${EXTRA}`).order("is_active", { ascending: false }).order("display_order").order("display_name");
+    migrated = !r7.error;
+    profiles = migrated
+      ? r7.data
+      : (await supabase.from("profiles").select(COLS).order("is_active", { ascending: false }).order("display_name")).data;
+  }
 
   const machinesByUser: Record<string, string[]> = {};
   for (const a of (asg ?? []) as unknown as { operator_id: string; machine: { machine_code: string } | null }[]) {
@@ -50,12 +57,17 @@ export default async function UsersPage() {
           Run migration 0007 in the Supabase SQL Editor to enable photos and PINs.
         </Alert>
       )}
+      {migrated && !pageAccessEnabled && (
+        <Alert variant="info" className="mb-4" title="Page access per supervisor not set up yet">
+          Run migration 0008 in the Supabase SQL Editor to choose which pages each supervisor can open.
+        </Alert>
+      )}
       {!hasAdminKey() && (
         <Alert variant="warning" className="mb-4" title="Server secret key not configured">
           Set SUPABASE_SECRET_KEY in the server environment to create accounts and let people sign in with PINs.
         </Alert>
       )}
-      <UsersManager users={users} machinesByUser={machinesByUser} pinByUser={pinByUser} photoByUser={photoByUser} currentUserId={userId} pinsEnabled={migrated} />
+      <UsersManager users={users} machinesByUser={machinesByUser} pinByUser={pinByUser} photoByUser={photoByUser} currentUserId={userId} pinsEnabled={migrated} pageAccessEnabled={pageAccessEnabled} />
     </div>
   );
 }

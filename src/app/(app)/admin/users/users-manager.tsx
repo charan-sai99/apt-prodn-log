@@ -11,6 +11,7 @@ import { Avatar } from "@/components/avatar";
 import { useAction } from "@/components/use-action";
 import type { Profile } from "@/lib/types";
 import { resizePhoto } from "@/lib/resize-photo";
+import { allowedPages, PAGE_KEYS, PAGES } from "@/lib/page-access";
 import {
   changeRole, clearPhoto, clearPin, createUser, resetUserPassword, setPhoto, setPin, setUserActive, unlockPin, updateUserDetails,
 } from "../actions";
@@ -32,9 +33,11 @@ interface Props {
   photoByUser: Record<string, number>;
   currentUserId: string;
   pinsEnabled: boolean;
+  /** Migration 0008 applied: page access can be set per supervisor. */
+  pageAccessEnabled: boolean;
 }
 
-export function UsersManager({ users, machinesByUser, pinByUser, photoByUser, currentUserId, pinsEnabled }: Props) {
+export function UsersManager({ users, machinesByUser, pinByUser, photoByUser, currentUserId, pinsEnabled, pageAccessEnabled }: Props) {
   const [filter, setFilter] = useState("");
   const [showInactive, setShowInactive] = useState(false);
   const inactiveCount = users.filter((u) => !u.is_active).length;
@@ -76,6 +79,7 @@ export function UsersManager({ users, machinesByUser, pinByUser, photoByUser, cu
               photo={photoByUser[u.id]}
               self={u.id === currentUserId}
               pinsEnabled={pinsEnabled}
+              pageAccessEnabled={pageAccessEnabled}
             />
           ))}
         </tbody>
@@ -84,7 +88,7 @@ export function UsersManager({ users, machinesByUser, pinByUser, photoByUser, cu
   );
 }
 
-function UserRow({ u, machines, pin, photo, self, pinsEnabled }: { u: Profile; machines: string[]; pin?: PinStatus; photo?: number; self: boolean; pinsEnabled: boolean }) {
+function UserRow({ u, machines, pin, photo, self, pinsEnabled, pageAccessEnabled }: { u: Profile; machines: string[]; pin?: PinStatus; photo?: number; self: boolean; pinsEnabled: boolean; pageAccessEnabled: boolean }) {
   const { pending, run } = useAction();
   const isAdmin = u.role === "admin";
   return (
@@ -98,6 +102,11 @@ function UserRow({ u, machines, pin, photo, self, pinsEnabled }: { u: Profile; m
               {[u.designation, u.employee_code].filter(Boolean).join(" · ") || "—"}
               {u.show_on_login === false && " · hidden from sign-in"}
             </p>
+            {u.role === "supervisor" && u.page_access && (
+              <p className="text-xs font-medium text-amber-800">
+                Pages: {allowedPages("supervisor", u.page_access).map((k) => PAGES[k].label).join(", ")}
+              </p>
+            )}
           </div>
         </div>
       </TD>
@@ -131,7 +140,7 @@ function UserRow({ u, machines, pin, photo, self, pinsEnabled }: { u: Profile; m
       <TD>{u.is_active ? <Badge variant="success">Active</Badge> : <Badge>Inactive</Badge>}</TD>
       <TD className="whitespace-nowrap text-right">
         <div className="flex justify-end gap-1">
-          <EditUserDialog u={u} pinsEnabled={pinsEnabled} />
+          <EditUserDialog u={u} pinsEnabled={pinsEnabled} pageAccessEnabled={pageAccessEnabled} />
           {isAdmin ? (
             <ResetPasswordDialog u={u} />
           ) : (
@@ -296,9 +305,12 @@ function CreateUserDialog({ pinsEnabled }: { pinsEnabled: boolean }) {
   );
 }
 
-function EditUserDialog({ u, pinsEnabled }: { u: Profile; pinsEnabled: boolean }) {
+function EditUserDialog({ u, pinsEnabled, pageAccessEnabled }: { u: Profile; pinsEnabled: boolean; pageAccessEnabled: boolean }) {
   const [open, setOpen] = useState(false);
   const { pending, run, fieldErrors } = useAction();
+  const [pageError, setPageError] = useState<string | null>(null);
+  const showPages = pageAccessEnabled && u.role === "supervisor";
+  const current = allowedPages("supervisor", u.page_access);
   return (
     <Dialog open={open} onOpenChange={setOpen}>
       <DialogTrigger asChild><Button size="sm" variant="ghost" aria-label={`Edit ${u.display_name}`}><Pencil /></Button></DialogTrigger>
@@ -306,6 +318,12 @@ function EditUserDialog({ u, pinsEnabled }: { u: Profile; pinsEnabled: boolean }
         <form className="space-y-3" onSubmit={(e) => {
           e.preventDefault();
           const f = new FormData(e.currentTarget);
+          const pages = f.getAll("page").map(String);
+          if (showPages && pages.length === 0) {
+            setPageError("Tick at least one page.");
+            return;
+          }
+          setPageError(null);
           run(() => updateUserDetails({
             userId: u.id,
             displayName: f.get("displayName"),
@@ -315,6 +333,7 @@ function EditUserDialog({ u, pinsEnabled }: { u: Profile; pinsEnabled: boolean }
               displayOrder: f.get("displayOrder"),
               showOnLogin: f.get("showOnLogin") === "on",
             } : {}),
+            ...(showPages ? { pageAccess: pages } : {}),
           }), () => setOpen(false));
         }}>
           <div className="space-y-1"><Label htmlFor={`eu-n-${u.id}`}>Name</Label><Input id={`eu-n-${u.id}`} name="displayName" defaultValue={u.display_name} required /><FieldError message={fieldErrors.displayName} /></div>
@@ -329,6 +348,21 @@ function EditUserDialog({ u, pinsEnabled }: { u: Profile; pinsEnabled: boolean }
               </div>
               <label className="flex items-center gap-2 text-sm"><input type="checkbox" name="showOnLogin" defaultChecked={u.show_on_login !== false} className="size-5" /> Show on the sign-in screen</label>
             </>
+          )}
+          {showPages && (
+            <fieldset className="space-y-2 rounded-lg border border-line p-3">
+              <legend className="px-1 text-sm font-semibold">Pages this supervisor can open</legend>
+              <div className="grid grid-cols-2 gap-2">
+                {PAGE_KEYS.map((k) => (
+                  <label key={k} className="flex min-h-10 items-center gap-2 text-sm">
+                    <input type="checkbox" name="page" value={k} defaultChecked={current.includes(k)} className="size-5" />
+                    {PAGES[k].label}
+                  </label>
+                ))}
+              </div>
+              <p className="text-xs text-muted">They start on Assignments if it is ticked. Everything ticked = full access, including pages added later.</p>
+              <FieldError message={pageError ?? fieldErrors.pageAccess} />
+            </fieldset>
           )}
           <Button type="submit" className="w-full" disabled={pending}>Save</Button>
         </form>

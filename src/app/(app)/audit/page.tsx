@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { pageContext } from "@/lib/auth";
+import { staffPageContext } from "@/lib/auth";
 import { formatTimestamp } from "@/lib/time";
 import { str, type SearchParams } from "@/lib/params";
 import { PageHeader } from "@/components/page-header";
@@ -25,7 +25,7 @@ function diff(oldV: Record<string, unknown> | null, newV: Record<string, unknown
 const show = (v: unknown) => (v === null || v === undefined ? "∅" : typeof v === "object" ? JSON.stringify(v) : String(v));
 
 export default async function AuditPage({ searchParams }: { searchParams: SearchParams }) {
-  const { supabase, settings } = await pageContext("supervisor", "admin");
+  const { supabase, settings } = await staffPageContext("audit");
   const sp = await searchParams;
   const entity = ENTITIES.includes(str(sp.entity) ?? "") ? str(sp.entity) : undefined;
   const page = Math.max(1, Number.parseInt(str(sp.page) ?? "1", 10) || 1);

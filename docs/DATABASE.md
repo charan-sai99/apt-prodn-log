@@ -91,3 +91,7 @@ The app needs one admin before anyone can create accounts in it:
 | `logs/<machine>.log` EnteredBy / Operator | `legacy_entered_by_name` / `legacy_operator_name` |
 | file name `vim1` … `him` | `machines.legacy_code` → `VIM1` … `HIM` |
 | whole original row | `legacy_raw` (jsonb), plus the source file and line |
+
+### 0008 · Per-supervisor page access (`20261201000008_page_access.sql`)
+
+Adds `profiles.page_access text[]` (NULL = all pages) with a check that only allows known page names (dashboard, entry, records, reports, corrections, audit, assignments) and at least one. Additive and re-runnable; only admins can change it (existing RLS). The app enforces it on every staff page, server action and the export download; admins always see everything; operators are unaffected.
