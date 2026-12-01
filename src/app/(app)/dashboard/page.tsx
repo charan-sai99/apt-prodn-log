@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { Activity, Boxes, Clock, Factory, Users } from "lucide-react";
-import { pageContext } from "@/lib/auth";
+import { staffPageContext } from "@/lib/auth";
 import { fetchEntries, getMachines } from "@/lib/data";
 import { summarize } from "@/lib/aggregate";
 import { datesBetween, factoryNow, formatDisplayDate, formatHourSlot, isValidIsoDate, lastNDays } from "@/lib/time";
@@ -22,7 +22,7 @@ export const metadata = { title: "Dashboard" };
 export const dynamic = "force-dynamic";
 
 export default async function DashboardPage({ searchParams }: { searchParams: SearchParams }) {
-  const { supabase, settings } = await pageContext("supervisor", "admin");
+  const { supabase, settings } = await staffPageContext("dashboard");
   const now = factoryNow(settings.timezone);
   const sp = await searchParams;
   const dateParam = str(sp.date);

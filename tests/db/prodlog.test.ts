@@ -513,3 +513,37 @@ describe("photo + PIN sign-in (0007)", () => {
     await expectDbError(db.as(admin, "select set_profile_photo($1,'text/html',$2)", [op, data]), "content_type");
   });
 });
+
+describe("per-supervisor page access (0008)", () => {
+  let db: Db;
+  let admin = "", sup = "";
+  const access = async (id: string) =>
+    (await db.owner<{ page_access: string[] | null }>("select page_access from profiles where id = $1", [id]))[0]!.page_access;
+  beforeAll(async () => {
+    await createTestDatabase("prodlog_test_pages");
+    db = new Db("prodlog_test_pages", 5);
+    admin = await seedUser(db, "admin", "Admin Pg", { code: "ADMPG" });
+    sup = await seedUser(db, "supervisor", "Sup Pg", { code: "SUPPG" });
+  });
+  afterAll(async () => db?.end());
+
+  it("existing people keep full access (NULL) after the migration", async () => {
+    expect(await access(sup)).toBeNull();
+  });
+  it("admins can restrict a supervisor to some pages", async () => {
+    await db.as(admin, "update profiles set page_access = $2 where id = $1", [sup, ["corrections", "assignments"]]);
+    expect(await access(sup)).toEqual(["corrections", "assignments"]);
+  });
+  it("supervisors cannot change their own page access", async () => {
+    await db.as(sup, "update profiles set page_access = null where id = $1", [sup]);
+    expect(await access(sup)).toEqual(["corrections", "assignments"]);
+  });
+  it("only known page names, and at least one page", async () => {
+    await expectDbError(db.as(admin, "update profiles set page_access = $2 where id = $1", [sup, ["users"]]), "profiles_page_access_valid");
+    await expectDbError(db.as(admin, "update profiles set page_access = $2 where id = $1", [sup, []]), "profiles_page_access_valid");
+  });
+  it("the migration can be run again without changing data", async () => {
+    await db.owner(readFileSync(path.join(process.cwd(), "supabase/migrations/20261201000008_page_access.sql"), "utf8"));
+    expect(await access(sup)).toEqual(["corrections", "assignments"]);
+  });
+});

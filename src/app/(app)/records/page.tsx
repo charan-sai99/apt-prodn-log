@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { Download, FileSpreadsheet } from "lucide-react";
-import { pageContext } from "@/lib/auth";
+import { staffPageContext } from "@/lib/auth";
 import { fetchEntries } from "@/lib/data";
 import { summarize } from "@/lib/aggregate";
 import { factoryNow, formatHourSlot, formatTimestamp } from "@/lib/time";
@@ -24,7 +24,7 @@ export const dynamic = "force-dynamic";
 const PAGE = 100;
 
 export default async function RecordsPage({ searchParams }: { searchParams: SearchParams }) {
-  const { supabase, settings } = await pageContext("supervisor", "admin");
+  const { supabase, settings } = await staffPageContext("records");
   const today = factoryNow(settings.timezone).date;
   const sp = await searchParams;
   const filters = parseRecordFilters(sp, { from: today, to: today });

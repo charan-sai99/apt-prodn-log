@@ -2,7 +2,8 @@
 
 import { revalidatePath } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
-import { getSession } from "@/lib/auth";
+import { getSession, isStaff } from "@/lib/auth";
+import { canOpen } from "@/lib/page-access";
 import { friendlyDbError } from "@/lib/errors";
 import { correctionSchema, entrySchema, fieldErrors } from "@/lib/validation";
 import type { ActionResult } from "@/lib/types";
@@ -10,6 +11,8 @@ import type { ActionResult } from "@/lib/types";
 export async function submitEntry(input: unknown): Promise<ActionResult<{ id: string; replay: boolean }>> {
   const session = await getSession();
   if (!session) return { ok: false, error: "Your session has ended. Please sign in again." };
+  const { role, page_access } = session.profile;
+  if (isStaff(role) && !canOpen(role, page_access, "entry")) return { ok: false, error: "You do not have access to Log production." };
 
   const parsed = entrySchema.safeParse(input);
   if (!parsed.success) {
@@ -45,6 +48,11 @@ export async function submitEntry(input: unknown): Promise<ActionResult<{ id: st
 export async function requestCorrection(input: unknown): Promise<ActionResult> {
   const session = await getSession();
   if (!session) return { ok: false, error: "Your session has ended. Please sign in again." };
+  // Staff correct entries from Records or Log production.
+  const { role, page_access } = session.profile;
+  if (isStaff(role) && !canOpen(role, page_access, "records") && !canOpen(role, page_access, "entry")) {
+    return { ok: false, error: "You do not have permission to do that." };
+  }
   const parsed = correctionSchema.safeParse(input);
   if (!parsed.success) {
     return { ok: false, error: "Please check the form.", fieldErrors: fieldErrors(parsed.error) };

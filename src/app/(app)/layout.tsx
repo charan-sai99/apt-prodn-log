@@ -14,7 +14,7 @@ const IDLE_MINUTES = 10;
 export default async function AppLayout({ children }: { children: React.ReactNode }) {
   const { profile } = await requireSession();
   const photoVersion = (await getPhotoVersions())[profile.id] ?? null;
-  const items = navFor(profile.role);
+  const items = navFor(profile.role, profile.page_access);
   const roleLabel = ROLE_LABEL[profile.role];
   const pinUser = profile.role !== "admin"; // operators & supervisors use photo + PIN on shared phones
   const exitLabel = pinUser ? "Switch user" : "Sign out";

@@ -11,6 +11,8 @@ export interface Profile {
   designation?: string | null;
   display_order?: number;
   show_on_login?: boolean;
+  /** Supervisors only: pages they may open; null/undefined = all. */
+  page_access?: string[] | null;
 }
 
 export interface Machine {

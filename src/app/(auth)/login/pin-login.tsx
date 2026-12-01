@@ -41,7 +41,8 @@ export function PinLogin({ roster, next, timezone }: { roster: RosterEntry[]; ne
     pinSignIn(person.id, pin)
       .then((res) => {
         if (res.ok) {
-          router.replace(next && next !== "/" ? next : res.role === "operator" ? "/entry" : "/dashboard");
+          // "/" sends each person to their own start page (supervisors: Assignments).
+          router.replace(next && next !== "/" ? next : "/");
           router.refresh();
           return; // keep the spinner until the next page shows
         }

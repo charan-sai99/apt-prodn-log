@@ -5,12 +5,13 @@ import { randomBytes } from "node:crypto";
 import { z } from "zod";
 import { createClient } from "@/lib/supabase/server";
 import { createAdminClient, hasAdminKey } from "@/lib/supabase/admin";
-import { getSession } from "@/lib/auth";
+import { getSession, getStaffWithPage } from "@/lib/auth";
 import { friendlyDbError } from "@/lib/errors";
 import { DEFAULT_OPERATOR_LOGIN_DOMAIN, isOperatorLoginEmail, toLoginEmail } from "@/lib/login-id";
 import {
   codeFromName, componentSchema, createUserSchema, pinSchema, employeeCodeSchema, fieldErrors, machineSchema, passwordSchema, roleSchema, shiftSchema,
 } from "@/lib/validation";
+import { normalizePageAccess, PAGE_KEYS } from "@/lib/page-access";
 import type { ActionResult } from "@/lib/types";
 
 const domain = () => process.env.OPERATOR_LOGIN_DOMAIN || DEFAULT_OPERATOR_LOGIN_DOMAIN;
@@ -195,16 +196,20 @@ export async function updateUserDetails(input: unknown): Promise<ActionResult> {
     designation: z.string().trim().max(60).optional(),
     displayOrder: z.coerce.number().int().min(0).max(9999).optional(),
     showOnLogin: z.boolean().optional(),
+    pageAccess: z.array(z.enum(PAGE_KEYS)).min(1, "Tick at least one page.").max(PAGE_KEYS.length).optional(),
   }).safeParse(input);
   if (!parsed.success) return { ok: false, error: "Please check the form.", fieldErrors: fieldErrors(parsed.error) };
   const v = parsed.data;
   const supabase = await createClient();
-  const { data: before } = await supabase.from("profiles").select("employee_code").eq("id", v.userId).maybeSingle<{ employee_code: string | null }>();
+  const { data: before } = await supabase.from("profiles").select("employee_code, role").eq("id", v.userId).maybeSingle<{ employee_code: string | null; role: string }>();
+  // Page access only applies to supervisors (admins always see everything).
+  const pageAccess = v.pageAccess !== undefined && before?.role === "supervisor" ? normalizePageAccess(v.pageAccess) : undefined;
   const { error } = await supabase.from("profiles").update({
     display_name: v.displayName, employee_code: v.employeeCode,
     ...(v.designation !== undefined ? { designation: v.designation || null } : {}),
     ...(v.displayOrder !== undefined ? { display_order: v.displayOrder } : {}),
     ...(v.showOnLogin !== undefined ? { show_on_login: v.showOnLogin } : {}),
+    ...(pageAccess !== undefined ? { page_access: pageAccess } : {}),
   }).eq("id", v.userId);
   if (error) return { ok: false, error: friendlyDbError(error) };
 
@@ -218,6 +223,7 @@ export async function updateUserDetails(input: unknown): Promise<ActionResult> {
   }
   revalidatePath("/admin/users");
   revalidatePath("/login");
+  if (pageAccess !== undefined) revalidatePath("/", "layout");
   return { ok: true, message: "Details saved" };
 }
 
@@ -289,9 +295,7 @@ export async function setComponentActive(id: string, active: boolean): Promise<A
 // ------------------------------------------------------------------ assignments
 /** Supervisors and admins may assign operators to machines. */
 async function requireStaff() {
-  const session = await getSession();
-  if (!session || (session.profile.role !== "admin" && session.profile.role !== "supervisor")) return null;
-  return session;
+  return getStaffWithPage("assignments");
 }
 const STAFF_DENIED = { ok: false as const, error: "Only supervisors and administrators can do that." };
 
