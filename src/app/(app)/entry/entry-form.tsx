@@ -18,6 +18,7 @@ import { Alert } from "@/components/ui/alert";
 import { Dialog, DialogContent } from "@/components/ui/dialog";
 import { ComponentPicker, type PickerComponent } from "@/components/component-picker";
 import { Avatar } from "@/components/avatar";
+import { isSealingComponent, isSealingMachine } from "@/lib/sealing";
 import { submitEntry } from "./actions";
 
 type FormIn = z.input<typeof entrySchema>;
@@ -122,6 +123,17 @@ export function EntryForm(props: Props) {
     const op = operators.find((o) => o.id === operatorId);
     return op ? machines.filter((m) => op.machineIds.includes(m.id)) : [];
   }, [isOperator, machines, operators, operatorId]);
+
+  // Sealing machines can only log components with SEALING in the name.
+  const selectableComponents = useMemo(() => {
+    const m = machines.find((x) => x.id === machineId);
+    return isSealingMachine(m) ? components.filter(isSealingComponent) : components;
+  }, [machines, machineId, components]);
+
+  useEffect(() => {
+    const cur = getValues("componentId");
+    if (cur && !selectableComponents.some((c) => c.id === cur)) setValue("componentId", "");
+  }, [selectableComponents, getValues, setValue]);
 
   // Keep the chosen hour valid when the date changes.
   useEffect(() => {
@@ -446,7 +458,7 @@ export function EntryForm(props: Props) {
               render={({ field }) => (
                 <ComponentPicker
                   id="component"
-                  components={components}
+                  components={selectableComponents}
                   value={field.value}
                   onChange={(v) => {
                     field.onChange(v);

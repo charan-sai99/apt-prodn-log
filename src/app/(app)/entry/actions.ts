@@ -6,6 +6,7 @@ import { getSession, isStaff } from "@/lib/auth";
 import { canOpen } from "@/lib/page-access";
 import { friendlyDbError } from "@/lib/errors";
 import { correctionSchema, entrySchema, fieldErrors } from "@/lib/validation";
+import { SEALING_RULE_MESSAGE, isSealingComponent, isSealingMachine } from "@/lib/sealing";
 import type { ActionResult } from "@/lib/types";
 
 export async function submitEntry(input: unknown): Promise<ActionResult<{ id: string; replay: boolean }>> {
@@ -23,6 +24,13 @@ export async function submitEntry(input: unknown): Promise<ActionResult<{ id: st
   const operatorId = session.profile.role === "operator" ? null : (v.operatorId ?? null);
 
   const supabase = await createClient();
+  const { data: mach } = await supabase.from("machines").select("machine_code, machine_name").eq("id", v.machineId).maybeSingle();
+  if (isSealingMachine(mach ? { code: mach.machine_code, name: mach.machine_name } : null)) {
+    const { data: comp } = await supabase.from("components").select("component_name").eq("id", v.componentId).maybeSingle();
+    if (!isSealingComponent(comp)) {
+      return { ok: false, error: SEALING_RULE_MESSAGE, fieldErrors: { componentId: SEALING_RULE_MESSAGE } };
+    }
+  }
   const { data, error } = await supabase.rpc("submit_production_entry", {
     p_machine_id: v.machineId,
     p_component_id: v.componentId,
